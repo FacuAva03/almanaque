@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { precioFinal as p, PLANES } from '../js/planes.js';
+import { SERVICIOS } from '../js/logos.js';
+const x = (monto, servicio = 'netflix', impuestos = true) => ({ monto, servicio, impuestos });
+const lemon = { medio: 'lemon', iibb: 2 }, banco = { medio: 'banco', iibb: 0 };
+test('Lemon: IVA + IIBB, sin 30%', () => { assert.equal(p(x(20, 'claude'), lemon), 24.6); assert.equal(p(x(14999), lemon), 18448.77); });
+test('banco: coincide con la tabla publicada', () => { assert.equal(Math.round(p(x(14999), banco)), 22648); assert.equal(Math.round(p(x(8999, 'xbox'), banco)), 10889); });
+test('precio ya final o vacío', () => { assert.equal(p(x(9999, 'disney', false), lemon), 9999); assert.equal(p(x(null), lemon), 0); });
+test('todos los planes son de un servicio que existe', () => { for (const k in PLANES) assert.ok(SERVICIOS[k], k); });
