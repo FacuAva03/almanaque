@@ -48,3 +48,19 @@ test('por mes: cuenta cada mes y las de más no tapan otro', () => {
   assert.equal(O.meses(mes([], { pausas: [['2027-02-10', '2027-02-12']] }), '2027-03-02')[1].estado, 'libre');
   assert.equal(mes([], { meta: 1.5 }), null);
 });
+test('llegar a un valor, subiendo o bajando', () => {
+  const v = (inicio, meta, ...av) => O.sanearObjetivo({ ...base, tipo: 'valor', inicio, meta, avances: av.map(([fecha, n]) => ({ fecha, n })) });
+  const h = '2027-07-02';   // mitad del año
+  const baja = v(80, 75, ['2027-02-01', 79], ['2027-06-30', 77]);
+  assert.equal(O.hecho(baja, h), 77); assert.equal(O.fraccion(baja, h), 0.6); assert.equal(O.atraso(baja, h), 0); assert.equal(O.cumplido(baja, h), false);
+  assert.equal(O.esperado(v(80, 75), h), 77.5); assert.equal(O.atraso(v(80, 75), h), 2.5);
+  assert.equal(O.fraccion(v(80, 75, ['2027-02-01', 82]), h), 0);
+  assert.ok(O.cumplido(v(80, 100, ['2027-02-01', 100], ['2027-03-01', 95]), h));
+  assert.ok(O.cumplido(v(500, 0, ['2027-02-01', 0]), h));
+  assert.equal(v(80, 80), null); assert.equal(v(null, 75), null);
+});
+test('hecho o no hecho', () => {
+  const o = O.sanearObjetivo({ ...base, tipo: 'hecho' });
+  assert.equal(O.cumplido(o, '2027-05-01'), false); assert.equal(O.atraso(o, '2027-12-01'), 0);
+  assert.ok(O.cumplido(O.sanearObjetivo({ ...o, hecho: '2027-05-01' }), '2027-05-01'));
+});
