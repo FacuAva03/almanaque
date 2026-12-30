@@ -101,6 +101,8 @@ summary { min-height: 32px; font-weight: 600; cursor: pointer; }
 .flechas { display: flex; margin: -6px -8px -6px 0; } .flechas :disabled { opacity: .3; }
 .siete { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 6px; } .siete button { min-height: 58px; padding: 0; border-radius: 12px; background: var(--hundido); } .siete button > * { display: block; } .siete span { font-size: 12px; text-transform: uppercase; }
 .siete [aria-pressed=true] { background: var(--c); color: #fff; } .siete :disabled { opacity: .4; cursor: default; }
+.doce { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; } .doce button { min-height: 58px; padding: 0; border-radius: 12px; background: var(--hundido); } .doce button > * { display: block; } .doce span { font-size: 13px; }
+.doce .ok { background: var(--c); color: #fff; } .doce .falta { background: var(--linea); } .doce .futuro, .doce .libre { color: var(--suave); } .doce .curso { box-shadow: inset 0 0 0 1.5px var(--c); } .doce [aria-pressed=true] { outline: 2px solid var(--tinta); outline-offset: 1px; }
 .tira { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; } .tira i { width: 16px; height: 16px; border-radius: 5px; background: var(--linea); }
 .acciones.al-pie { margin-top: 16px; } .al-pie .boton { flex: 1; background: color-mix(in srgb, var(--tinta) 9%, transparent); }
 #pasos { display: grid; gap: 6px; margin: 4px 0 10px; } #pasos li { display: grid; grid-template-columns: minmax(0, 1fr) 128px 36px; gap: 4px; align-items: center; } #pasos input { margin: 0; padding: 0 8px; } #pasos .redondo { width: 36px; }

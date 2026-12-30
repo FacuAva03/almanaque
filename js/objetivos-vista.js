@@ -9,7 +9,7 @@ const n2 = n => n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
 const plural = (n, uno, varios) => (n === 1 ? uno : `${n2(n)} ${varios}`);
 
 export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pintar, MESES, DIAS, hoy }) {
-  let abierto = null, anio = null, semana = null, borrador = null, avance = null;
+  let abierto = null, anio = null, semana = null, mesVer = null, borrador = null, avance = null;
 
   const todos = () => store.leerObjetivos();
   const uno = id => todos().find(o => o.id === id);
@@ -28,17 +28,18 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
     if (O.cumplido(o, h)) return ['Cumplido', 'bien'];
     if (o.pausa) return ['En pausa', ''];
     if (h < o.desde) return [`Empieza el ${fecha(o.desde)}`, ''];
-    if (h > o.hasta) return [o.tipo === 'sem' ? 'Terminó' : `Terminó el ${fecha(o.hasta)}`, ''];
+    if (h > o.hasta) return [O.constancia(o) ? 'Terminó' : `Terminó el ${fecha(o.hasta)}`, ''];
     if (o.tipo === 'sem') {
       const f = o.meta - v, quedan = 7 - F.diaSemana(h) - (o.dias.includes(h) ? 1 : 0);
       if (f <= 0) return ['Semana cumplida', 'bien'];
       return f > quedan ? ['Esta semana no llegás; el lunes arranca otra', ''] : [`${f === 1 ? 'Falta 1' : `Faltan ${f}`} esta semana`, ''];
     }
+    if (o.tipo === 'mes') return v >= o.meta ? ['Mes cumplido', 'bien'] : [`${o.meta - v === 1 ? 'Falta 1' : `Faltan ${o.meta - v}`} este mes`, ''];
     const a = O.atraso(o, h);
     if (!a) return ['Vas al día', ''];
     return [o.tipo === 'pasos' && o.pasos.some(p => p.fecha) ? plural(a, 'Hay un paso con la fecha vencida', 'pasos con la fecha vencida') : `Con ${n2(a)} más te ponés al día`, 'ojo'];
   }
-  const cuenta = o => `${n2(O.hecho(o, hoy()))} de ${n2(O.total(o))}${o.tipo === 'sem' ? ' esta semana' : o.tipo === 'pasos' ? (O.total(o) === 1 ? ' paso' : ' pasos') : o.unidad ? ` ${o.unidad}` : ''}`;
+  const cuenta = o => o.tipo === 'mes' && O.hecho(o, hoy()) > o.meta ? `${O.hecho(o, hoy())} en ${MESES[F.partes(hoy())[1] - 1]}` : `${n2(O.hecho(o, hoy()))} de ${n2(O.total(o))}${o.tipo === 'sem' ? ' esta semana' : o.tipo === 'mes' ? ` en ${MESES[F.partes(hoy())[1] - 1]}` : o.tipo === 'pasos' ? (O.total(o) === 1 ? ' paso' : ' pasos') : o.unidad ? ` ${o.unidad}` : ''}`;
   function ritmo(o) {
     const h = hoy(), falta = O.total(o) - O.hecho(o, h), dias = F.diferencia(h < o.desde ? o.desde : h, o.hasta) + 1;
     if (falta <= 0 || dias <= 0 || o.pausa) return '';
@@ -58,7 +59,7 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
     const b = (ac, t, extra = '') => `<button class="chico" data-ac="${ac}" data-id="${o.id}" data-foco="r-${o.id}" ${extra}>${t}<span class="oculto">: ${esc(o.nombre)}</span></button>`;
     if (o.tipo === 'sem') { const ya = o.dias.includes(hoy()); return b('obj-dia', ya ? `${icono(ICO.tilde)}Hecho hoy` : 'Hoy lo hice', `data-fecha="${hoy()}" aria-pressed="${ya}"`); }
     if (o.tipo === 'pasos') return b('obj-paso', 'Tildar paso', `data-paso="${o.pasos.find(p => !p.hecho).id}"`);
-    return o.meta <= 50 ? b('obj-uno', '+1') : b('obj-avance', 'Cargar');
+    return o.tipo === 'num' && o.meta <= 50 ? b('obj-uno', '+1') : b('obj-avance', 'Cargar');
   }
   function tarjeta(o) {
     const sigue = o.tipo === 'pasos' && o.pasos.find(p => !p.hecho);
@@ -104,12 +105,22 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
       <section class="panel"><header><h2>Semanas anteriores</h2></header><p class="suave">${cerradas.length ? `Cumpliste ${cerradas.filter(s => s.ok).length} de ${cerradas.length}` : 'Todavía no hay semanas cerradas.'}</p>
       ${cerradas.length ? `<div class="tira" aria-hidden="true">${cerradas.map(s => `<i style="${s.ok ? `background:${o.color}` : ''}"></i>`).join('')}</div>` : ''}</section>`;
   }
+  function detalleMes(o) {
+    const h = hoy(), ms = O.meses(o, h), nombre = m => MESES[F.partes(m)[1] - 1];
+    if (!ms.some(m => m.mes === mesVer)) mesVer = (ms.find(m => m.mes === F.mesDe(h)) || ms[F.mesDe(h) < ms[0].mes ? 0 : ms.length - 1]).mes;
+    const ok = ms.filter(m => m.estado === 'ok').length, contados = ok + ms.filter(m => m.estado === 'falta').length, veces = ms.reduce((s, m) => s + m.n, 0);
+    const suyos = O.enMes(o, mesVer), dicho = { ok: 'cumplido', falta: 'no cumplido', curso: 'en curso', futuro: 'todavía no llegó', libre: 'no cuenta' };
+    return `<section class="panel"><header><h2>Mes a mes</h2></header><p class="suave">${contados ? `Cumpliste ${ok} de ${contados} ${contados === 1 ? 'mes' : 'meses'} · ${veces} ${veces === 1 ? 'vez' : 'veces'} en total` : 'Todavía no hay meses para contar.'}</p>
+      <div class="doce">${ms.map(m => `<button class="${m.estado}" data-ac="obj-mes" data-mes="${m.mes}" data-foco="m-${m.mes}" aria-pressed="${m.mes === mesVer}" aria-label="${nombre(m.mes)}: ${m.n}, ${dicho[m.estado]}" style="--c:${o.color}"><span>${nombre(m.mes).slice(0, 3)}</span><b>${m.estado === 'futuro' && !m.n ? '·' : m.n}</b></button>`).join('')}</div></section>
+      <section class="panel"><header><h2>${nombre(mesVer)[0].toUpperCase() + nombre(mesVer).slice(1)}</h2>${enCurso(o) ? `<button class="chico" data-ac="obj-avance" data-id="${o.id}" data-foco="avance">${icono(ICO.mas)}Cargar</button>` : ''}</header>
+      ${suyos.length ? `<ul>${suyos.map(a => `<li><button class="fila" data-ac="obj-corregir" data-id="${o.id}" data-avance="${a.id}" data-foco="a-${a.id}"><span class="datos"><b>${esc(a.nota || 'Sin descripción')}</b><span class="suave">${fecha(a.fecha)}</span></span>${icono(ICO.der)}</button></li>`).join('')}</ul>` : `<p class="suave">${mesVer > F.mesDe(h) ? 'Todavía no llegó.' : 'Nada cargado este mes.'}</p>`}</section>`;
+  }
   function pantallaDetalle(o) {
     const r = o.tipo === 'num' ? ritmo(o) : '';
     return `<div class="volver"><button class="chico" data-ac="obj-volver" data-foco="volver">${icono(ICO.volver)}Objetivos</button><button class="chico" data-ac="obj-editar" data-id="${o.id}" data-foco="editar">Editar</button></div>
       <section class="panel ficha-objetivo"><div class="titulo">${ficha({ ...o, clase: 'objetivo' })}<div><h1>${esc(o.nombre)}</h1><p class="suave">Hasta el ${fecha(o.hasta)}</p></div></div>
       ${o.porque ? `<p class="porque">${esc(o.porque)}</p>` : ''}${barra(o)}<div class="pie"><b>${esc(cuenta(o))}</b>${textoEstado(o)}</div>${r ? `<p class="suave">${r}</p>` : ''}</section>
-      ${o.tipo === 'num' ? detalleNum(o) : o.tipo === 'pasos' ? detallePasos(o) : detalleSem(o)}
+      ${o.tipo === 'num' ? detalleNum(o) : o.tipo === 'pasos' ? detallePasos(o) : o.tipo === 'mes' ? detalleMes(o) : detalleSem(o)}
       <div class="acciones al-pie">${O.cumplido(o, hoy()) || o.archivado ? '' : `<button class="boton" data-ac="obj-pausa" data-id="${o.id}" data-foco="pausa">${o.pausa ? 'Retomar' : 'Pausar'}</button>`}<button class="boton" data-ac="obj-archivar" data-id="${o.id}" data-foco="archivar">${o.archivado ? 'Desarchivar' : 'Archivar'}</button></div>`;
   }
 
@@ -122,9 +133,10 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
     borrador = o;
     const existe = !!uno(o.id);
     abrir(existe ? 'Editar objetivo' : 'Nuevo objetivo', `<form id="form-obj" novalidate>
-      <div class="encabezado"><span id="muestra-obj">${ficha({ ...o, clase: 'objetivo' })}</span><label>Nombre<input name="nombre" maxlength="60" value="${esc(o.nombre)}" autocomplete="off" placeholder="${{ num: 'Leer 12 libros', pasos: 'Terminar un curso', sem: 'Entrenar' }[o.tipo]}"></label></div>
+      <div class="encabezado"><span id="muestra-obj">${ficha({ ...o, clase: 'objetivo' })}</span><label>Nombre<input name="nombre" maxlength="60" value="${esc(o.nombre)}" autocomplete="off" placeholder="${{ num: 'Leer 12 libros', pasos: 'Terminar un curso', sem: 'Entrenar', mes: 'Una actividad interesante' }[o.tipo]}"></label></div>
       ${o.tipo === 'num' ? `<div class="dos"><label>Meta<input name="meta" inputmode="decimal" autocomplete="off" placeholder="12" value="${o.meta ? String(o.meta).replace('.', ',') : ''}"></label><label>De qué (opcional)<input name="unidad" maxlength="20" autocomplete="off" placeholder="libros, km, pesos" value="${esc(o.unidad)}"></label></div>` : ''}
       ${o.tipo === 'sem' ? `<label>Veces por semana<select name="meta">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === o.meta ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+      ${o.tipo === 'mes' ? `<label>Por lo menos, veces por mes<select name="meta">${Array.from({ length: 10 }, (_, i) => `<option ${i + 1 === o.meta ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>` : ''}
       ${o.tipo === 'pasos' ? `<fieldset><legend>Pasos, con fecha si querés</legend><ul id="pasos">${(o.pasos.length ? o.pasos : [{}, {}]).map(filaPaso).join('')}</ul><button type="button" class="chico" data-ac="obj-mas-paso">${icono(ICO.mas)}Otro paso</button></fieldset>` : ''}
       <div class="dos"><label>Empieza<input type="date" name="desde" value="${o.desde}"></label><label>Hasta<input type="date" name="hasta" value="${o.hasta}"></label></div>
       <label>Por qué lo quiero (opcional)<input name="porque" maxlength="200" value="${esc(o.porque)}" autocomplete="off" placeholder="Para releer cuando afloje"></label>
@@ -137,7 +149,7 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
     const x = { ...borrador, ...Object.fromEntries(new FormData($('#form-obj'))) };
     if (!x.nombre.trim()) return error('Ponele un nombre.');
     if (x.tipo === 'num') { x.meta = F.leerMonto(x.meta); if (!x.meta) return error('La meta tiene que ser un número mayor que cero.'); }
-    if (x.tipo === 'sem') x.meta = Number(x.meta);
+    if (O.constancia(x)) x.meta = Number(x.meta);
     if (x.tipo === 'pasos') {
       x.pasos = [...document.querySelectorAll('#pasos li')].map(li => ({ ...borrador.pasos.find(p => p.id === li.dataset.paso), nombre: $('.paso-nombre', li).value, fecha: $('.paso-fecha', li).value })).filter(p => p.nombre.trim());
       if (!x.pasos.length) return error('Agregá al menos un paso.');
@@ -149,18 +161,23 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
     abierto = v.id; anio = O.anioDe(v);
     cerrar(); pintar(); scrollTo(0, 0); avisar('Guardado');
   }
+  // Si se está mirando un mes pasado, la fecha arranca en ese mes.
+  const fechaMes = o => (abierto === o.id && mesVer && mesVer < F.mesDe(hoy()) ? F.finMes(mesVer) : hoy());
   function formAvance(o, a) {
     avance = { o: o.id, a: a?.id || '' };
-    abrir(a ? 'Corregir avance' : 'Cargar avance', `<form id="form-avance" novalidate>
-      <div class="dos"><label>Cuánto${o.unidad ? ` (${esc(o.unidad)})` : ''}<input name="n" inputmode="decimal" autocomplete="off" value="${a ? String(a.n).replace('.', ',') : ''}"></label><label>Fecha<input type="date" name="fecha" max="${hoy()}" value="${a?.fecha || hoy()}"></label></div>
-      <label>Nota (opcional)<input name="nota" maxlength="200" autocomplete="off" value="${esc(a?.nota)}"></label><p class="error" id="error" role="alert" hidden></p>
+    const mensual = o.tipo === 'mes';
+    abrir(a ? 'Corregir avance' : mensual ? '¿Qué hiciste?' : 'Cargar avance', `<form id="form-avance" novalidate>
+      ${mensual ? `<label>Qué hiciste (opcional)<input name="nota" maxlength="200" autocomplete="off" value="${esc(a?.nota)}"></label><label>Fecha<input type="date" name="fecha" max="${hoy()}" value="${a?.fecha || fechaMes(o)}"></label>` : `<div class="dos"><label>Cuánto${o.unidad ? ` (${esc(o.unidad)})` : ''}<input name="n" inputmode="decimal" autocomplete="off" value="${a ? String(a.n).replace('.', ',') : ''}"></label><label>Fecha<input type="date" name="fecha" max="${hoy()}" value="${a?.fecha || hoy()}"></label></div>
+      <label>Nota (opcional)<input name="nota" maxlength="200" autocomplete="off" value="${esc(a?.nota)}"></label>`}<p class="error" id="error" role="alert" hidden></p>
       <div class="acciones">${a ? '<button type="button" class="borrar" data-ac="obj-borrar-avance">Borrar</button>' : ''}<button class="principal">Guardar</button></div></form>`);
-    $('#form-avance').n.focus();
+    $('#form-avance')[mensual ? 'nota' : 'n'].focus();
   }
   function guardarAvance(cerrar) {
-    const d = Object.fromEntries(new FormData($('#form-avance'))), o = uno(avance.o), n = F.leerMonto(d.n);
+    const d = Object.fromEntries(new FormData($('#form-avance'))), o = uno(avance.o), mensual = o.tipo === 'mes', n = mensual ? 1 : F.leerMonto(d.n);
     if (!n) return error('Poné un número mayor que cero.');
     if (!F.fechaValida(d.fecha) || d.fecha > hoy()) return error('Elegí una fecha que no sea futura.');
+    if (mensual && (F.mesDe(d.fecha) < F.mesDe(o.desde) || F.mesDe(d.fecha) > F.mesDe(o.hasta))) return error(`Este objetivo va del ${fecha(o.desde)} al ${fecha(o.hasta)}.`);
+    if (mensual) mesVer = F.mesDe(d.fecha);
     const nuevo = { id: avance.a || crypto.randomUUID(), fecha: d.fecha, n, nota: d.nota };
     if (cambiar({ ...o, avances: [nuevo, ...o.avances.filter(a => a.id !== avance.a)] }, 'Guardado')) cerrar();
   }
@@ -178,13 +195,14 @@ export function crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pin
 
   const nuevo = tipo => {
     const a = anio ?? anioInicial(), h = hoy(), ini = F.armar(a, 1, 1), fin = F.armar(a, 12, 31);
-    return { id: crypto.randomUUID(), tipo, nombre: '', emoji: '🎯', color: store.COLORES[todos().length % 8], desde: h > ini && h < fin ? h : ini, hasta: fin, porque: '', archivado: false, pausa: '', pausas: [], meta: tipo === 'sem' ? 3 : null, unidad: '', pasos: [], avances: [], dias: [] };
+    return { id: crypto.randomUUID(), tipo, nombre: '', emoji: '🎯', color: store.COLORES[todos().length % 8], desde: h > ini && h < fin ? h : ini, hasta: fin, porque: '', archivado: false, pausa: '', pausas: [], meta: tipo === 'sem' ? 3 : tipo === 'mes' ? 1 : null, unidad: '', pasos: [], avances: [], dias: [] };
   };
   const acciones = {
-    'obj-ver': d => { abierto = d.id; semana = null; anio = O.anioDe(uno(d.id)); pintar(); scrollTo(0, 0); },
+    'obj-ver': d => { abierto = d.id; semana = null; mesVer = null; anio = O.anioDe(uno(d.id)); pintar(); scrollTo(0, 0); },
     'obj-volver': () => { const id = abierto; abierto = null; pintar(); document.querySelector(`[data-foco="o-${CSS.escape(id)}"]`)?.focus(); },
     'obj-anio': d => { anio = Math.min(2199, Math.max(1971, anio + Number(d.n))); pintar(); },
     'obj-semana': d => { semana = F.sumarDias(semana, Number(d.n)); pintar(); },
+    'obj-mes': d => { mesVer = d.mes; pintar(); },
     'obj-nuevo': elegirTipo,
     'obj-tipo': d => formulario(nuevo(d.tipo)),
     'obj-editar': d => formulario(uno(d.id)),

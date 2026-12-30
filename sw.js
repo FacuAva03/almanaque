@@ -1,5 +1,5 @@
 // Abre la app sin conexión. "Red primero": cada versión nueva llega al toque.
-const CACHE = 'almanaque-v4';
+const CACHE = 'almanaque-v5';
 const ARCHIVOS = ['./', './index.html', './styles.css', './manifest.webmanifest', './js/app.js', './js/store.js',
   './js/fechas.js', './js/objetivos.js', './js/objetivos-vista.js', './js/planes.js', './js/logos.js', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));

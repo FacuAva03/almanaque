@@ -1,10 +1,11 @@
 // Objetivos: validación y cuentas (ritmo, semanas, marcas del calendario). Sin pantalla ni guardado.
-import { fechaValida, texto, diferencia, sumarDias, diaSemana, partes } from './fechas.js';
+import { fechaValida, texto, diferencia, sumarDias, diaSemana, partes, mesDe, moverMes, inicioMes, finMes } from './fechas.js';
 
 export const TIPOS = {
   num: { nombre: 'Con número', ayuda: 'Leer 12 libros, ahorrar un monto' },
   pasos: { nombre: 'Por pasos', ayuda: 'Terminar un curso, hacer un trámite' },
-  sem: { nombre: 'De constancia', ayuda: 'Entrenar 4 veces por semana' },
+  sem: { nombre: 'De constancia, por semana', ayuda: 'Entrenar 4 veces por semana' },
+  mes: { nombre: 'De constancia, por mes', ayuda: 'Una actividad interesante por mes' },
 };
 export const anioDe = o => partes(o.hasta)[0];
 export const lunesDe = f => sumarDias(f, -diaSemana(f));
@@ -37,6 +38,7 @@ export function sanearObjetivo(x) {
     return o;
   }
   if (!(meta > 0 && meta <= 1e10)) return null;
+  if (o.tipo === 'mes' && (!Number.isInteger(meta) || meta > 31)) return null;
   o.meta = meta;
   o.unidad = texto(x.unidad, 20);
   o.avances = lista(x.avances, 5000).map(a => ({ id: id(a?.id), fecha: a?.fecha, n: Number(a?.n), nota: texto(a?.nota, 200) }))
@@ -46,15 +48,17 @@ export function sanearObjetivo(x) {
 
 const redondear = n => Math.round(n * 100) / 100;
 export const enSemana = (o, lunes) => o.dias.filter(d => d >= lunes && d <= sumarDias(lunes, 6)).length;
-export const hecho = (o, hoy) => (o.tipo === 'num' ? redondear(o.avances.reduce((s, a) => s + a.n, 0))
+export const enMes = (o, mes) => o.avances.filter(a => mesDe(a.fecha) === mes);
+export const hecho = (o, hoy) => (o.tipo === 'mes' ? enMes(o, mesDe(hoy)).length : o.tipo === 'num' ? redondear(o.avances.reduce((s, a) => s + a.n, 0))
   : o.tipo === 'pasos' ? o.pasos.filter(p => p.hecho).length : enSemana(o, lunesDe(hoy)));
 export const total = o => (o.tipo === 'pasos' ? o.pasos.length : o.meta);
-// Los de constancia no se "completan": se miden semana a semana.
-export const cumplido = (o, hoy) => o.tipo !== 'sem' && hecho(o, hoy) >= total(o);
+// Los de constancia no se "completan": se miden semana a semana o mes a mes.
+export const constancia = o => o.tipo === 'sem' || o.tipo === 'mes';
+export const cumplido = (o, hoy) => !constancia(o) && hecho(o, hoy) >= total(o);
 
 // Cuánto falta para ponerse al día (0 = al día).
 export function atraso(o, hoy) {
-  if (o.tipo === 'sem' || o.pausa || hoy < o.desde || cumplido(o, hoy)) return 0;
+  if (constancia(o) || o.pausa || hoy < o.desde || cumplido(o, hoy)) return 0;
   // Con fechas propias en los pasos, mandan esas fechas y no el reparto parejo.
   if (o.tipo === 'pasos' && o.pasos.some(p => p.fecha)) return o.pasos.filter(p => !p.hecho && p.fecha && p.fecha < hoy).length;
   const parte = Math.min(1, diferencia(o.desde, hoy) / diferencia(o.desde, o.hasta));
@@ -69,6 +73,18 @@ export function semanas(o, hoy) {
   for (let l = lunesDe(o.desde); sumarDias(l, 6) < hoy && l <= o.hasta; l = sumarDias(l, 7)) {
     const dom = sumarDias(l, 6), ok = enSemana(o, l) >= o.meta;
     if (ok || (l >= o.desde && dom <= o.hasta && !pausas.some(([a, b]) => a <= dom && b >= l))) salida.push({ lunes: l, ok });
+  }
+  return salida;
+}
+
+// Todos los meses del objetivo, con cuántas veces se hizo. Mismo criterio que las semanas:
+// 'libre' es un mes cerrado que no llegó pero estuvo incompleto (inicio, fin o pausa) y no cuenta.
+export function meses(o, hoy) {
+  const salida = [], pausas = o.pausa ? [...o.pausas, [o.pausa, '9999-12-31']] : o.pausas, actual = mesDe(hoy);
+  for (let m = mesDe(o.desde); m <= mesDe(o.hasta); m = moverMes(m, 1)) {
+    const ini = inicioMes(m), fin = finMes(m), n = enMes(o, m).length;
+    const entero = ini >= o.desde && fin <= o.hasta && !pausas.some(([a, b]) => a <= fin && b >= ini);
+    salida.push({ mes: m, n, estado: n >= o.meta ? 'ok' : m > actual ? 'futuro' : m === actual ? 'curso' : entero ? 'falta' : 'libre' });
   }
   return salida;
 }

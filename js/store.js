@@ -60,6 +60,7 @@ function demoObjetivos() {
     { ...base, tipo: 'num', nombre: 'Leer 12 libros', emoji: '📚', color: '#7a4fd0', meta: 12, unidad: 'libros', porque: 'Quiero cortar con el celular antes de dormir.', avances: [av(1, 18, 'El más largo hasta ahora'), av(1, 61), av(1, 101)] },
     { ...base, desde: hace(80), tipo: 'sem', nombre: 'Entrenar 4 veces por semana', emoji: '🏋️', color: '#e07b1a', meta: 4, dias, porque: 'Me siento mejor los días que entreno.' },
     { ...base, tipo: 'num', nombre: 'Ahorrar para imprevistos', emoji: '💰', color: '#2f8f4e', meta: 1000, unidad: 'dólares', avances: [av(150, 15), av(100, 46), av(200, 78, 'Primer aporte grande')] },
+    { ...base, tipo: 'mes', nombre: 'Una actividad interesante por mes', emoji: '✈️', color: '#12858f', meta: 1, avances: [av(1, 0, 'Kayak en el lago'), av(1, 33, 'Muestra de fotos'), av(1, 36, 'Clase de cerámica'), av(1, 95, 'Subir un cerro')] },
     { ...base, hasta: sumarDias(h, 102), tipo: 'pasos', nombre: 'Terminar un curso', emoji: '🎓', color: '#2f6fde', pasos: [{ nombre: 'Inscribirme', hecho: hace(130) }, { nombre: 'Módulo 1', hecho: hace(90) }, { nombre: 'Trabajo final', fecha: sumarDias(h, 8) }, { nombre: 'Examen', fecha: sumarDias(h, 100) }] },
     { ...base, tipo: 'pasos', nombre: 'Hacerme el chequeo médico', emoji: '🩺', color: '#c23f86', pasos: [{ nombre: 'Sacar turno', hecho: hace(60) }, { nombre: 'Retirar resultados', hecho: hace(40) }] },
   ].map(sanearObjetivo);

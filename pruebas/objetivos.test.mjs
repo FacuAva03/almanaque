@@ -38,3 +38,13 @@ test('rechaza datos inválidos', () => {
   for (const x of [null, {}, { ...base, tipo: 'constructor' }, { ...base, tipo: 'num', meta: 0 }, { ...base, tipo: 'sem', meta: 8 }, { ...base, tipo: 'pasos', pasos: [] }, { ...base, tipo: 'num', meta: 1, hasta: '2026-01-01' }]) assert.equal(O.sanearObjetivo(x), null);
 });
 test('sin id, le pone uno propio', () => { const a = num(1, 1), b = num(1); assert.ok(a.id && a.id !== b.id && a.avances[0].id); });
+test('por mes: cuenta cada mes y las de más no tapan otro', () => {
+  const mes = (fechas, extra = {}) => O.sanearObjetivo({ ...base, tipo: 'mes', meta: 1, avances: fechas.map(fecha => ({ fecha, n: 1 })), ...extra });
+  const o = mes(['2027-01-05', '2027-01-31', '2027-03-14']);
+  assert.deepEqual(O.meses(o, '2027-04-10').slice(0, 5).map(m => [m.n, m.estado]), [[2, 'ok'], [0, 'falta'], [1, 'ok'], [0, 'curso'], [0, 'futuro']]);
+  assert.equal(O.meses(o, '2027-04-10').length, 12);
+  assert.equal(O.hecho(o, '2027-03-20'), 1); assert.equal(O.cumplido(o, '2027-03-20'), false); assert.equal(O.atraso(o, '2027-12-20'), 0);
+  assert.equal(O.meses(mes([], { desde: '2027-01-10' }), '2027-02-02')[0].estado, 'libre');
+  assert.equal(O.meses(mes([], { pausas: [['2027-02-10', '2027-02-12']] }), '2027-03-02')[1].estado, 'libre');
+  assert.equal(mes([], { meta: 1.5 }), null);
+});
