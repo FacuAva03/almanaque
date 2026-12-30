@@ -2,6 +2,7 @@ import { SERVICIOS } from './logos.js';
 import * as F from './fechas.js';
 import * as store from './store.js';
 import { PLANES, precioFinal } from './planes.js';
+import { crearObjetivos } from './objetivos-vista.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app'), dialogo = $('#dialogo');
@@ -15,6 +16,7 @@ let hoy = F.hoy();
 let mes = F.mesDe(hoy);
 let dia = hoy;
 let lista = 'proximos';
+let vista = 'cal';
 let ajustes = store.leerAjustes();
 let dolar = store.dolarGuardado(ajustes.medio);
 const final = i => precioFinal(i, ajustes);
@@ -43,9 +45,13 @@ function ficha(i) {
   const s = SERVICIOS[i.servicio];
   if (i.logo) return `<span class="ficha"><img src="${esc(i.logo)}" alt=""></span>`;
   if (s?.d) return `<span class="ficha" style="background:${s.fondo};fill:${s.tinta}">${svg(s.d)}</span>`;
-  if (i.clase === 'evento') return `<span class="ficha evento" style="--c:${esc(i.color)}">${esc(i.emoji)}</span>`;
+  if (i.clase !== 'sub') return `<span class="ficha evento" style="--c:${esc(i.color)}">${esc(i.emoji)}</span>`;
   return `<span class="ficha letra" style="background:${s ? s.fondo : esc(i.color)}">${esc(i.servicio === 'disney' ? 'D+' : [...i.nombre][0].toUpperCase())}</span>`;
 }
+
+const objetivos = crearObjetivos({ $, esc, icono, ficha, abrir, error, avisar, pintar, MESES, DIAS, hoy: () => hoy });
+// Todo lo que cae en el calendario: suscripciones, eventos y fechas de objetivos.
+const agenda = (desde, hasta) => F.agenda([...store.leer(), ...objetivos.marcas()], desde, hasta);
 
 // ---------- Total ----------
 function sumar(ocs) {
@@ -68,7 +74,7 @@ function resumen() {
 // ---------- Hoja del mes ----------
 function hoja() {
   const [a] = F.partes(mes), ini = F.inicioMes(mes), fin = F.finMes(mes);
-  const porDia = Map.groupBy ? Map.groupBy(F.agenda(store.leer(), ini, fin), o => o.fecha) : agrupar(F.agenda(store.leer(), ini, fin));
+  const porDia = agrupar(agenda(ini, fin));
   const vacias = F.diaSemana(ini);
   let celdas = '<span></span>'.repeat(vacias);
   for (let f = ini; f <= fin; f = F.sumarDias(f, 1)) {
@@ -95,13 +101,13 @@ function agrupar(ocs) {
 // ---------- Listas ----------
 function fila({ item: i, fecha }, mostrar) {
   const sub = [mostrar, i.hora, i.nota].filter(Boolean).join(' · ');
-  return `<li><button class="fila" data-editar="${i.id}" data-foco="fila-${i.id}-${fecha || ''}">${ficha(i)}
+  return `<li><button class="fila" ${i.objetivo ? `data-objetivo="${i.objetivo}"` : `data-editar="${i.id}"`} data-foco="fila-${i.id}-${fecha || ''}">${ficha(i)}
     <span class="datos"><b>${esc(i.nombre)}</b>${sub ? `<span class="suave">${esc(sub)}</span>` : ''}</span>
     ${i.monto !== null && i.clase === 'sub' ? `<span class="monto">${plata(i.moneda === 'ARS' ? Math.round(final(i)) : final(i), i.moneda)}</span>` : ''}</button></li>`;
 }
 function panelDia() {
   if (!dia) return '';
-  const os = F.agenda(store.leer(), dia, dia);
+  const os = agenda(dia, dia);
   return `<section class="panel"><header><h2>${mayus(fechaLarga(dia))}</h2><button class="chico" data-ac="nuevo-dia" data-foco="nuevo-dia">${icono(ICO.mas)}Agregar</button></header>
     ${os.length ? `<ul>${os.map(o => fila(o, o.item.clase === 'sub' ? F.CADA[o.item.cada].nombre : '')).join('')}</ul>` : '<p class="suave">No hay nada este día.</p>'}</section>`;
 }
@@ -111,7 +117,7 @@ function panelLista() {
     <button class="principal" data-ac="nueva-sub">Agregar suscripción</button></section>`;
   let cuerpo;
   if (lista === 'proximos') {
-    const os = F.agenda(items, hoy, F.sumarDias(hoy, 45)).slice(0, 12);
+    const os = agenda(hoy, F.sumarDias(hoy, 45)).slice(0, 12);
     cuerpo = os.length ? `<ul>${os.map(o => fila(o, cuando(o.fecha))).join('')}</ul>` : '<p class="suave">Nada en los próximos 45 días.</p>';
   } else {
     const grupo = (t, xs) => (xs.length ? `<h3>${t}</h3><ul>${xs.sort((a, b) => a.nombre.localeCompare(b.nombre)).map(i => fila({ item: i }, i.hasta && i.hasta < hoy ? 'Terminada' : F.CADA[i.cada].nombre)).join('')}</ul>` : '');
@@ -123,8 +129,10 @@ function panelLista() {
 
 function pintar() {
   const foco = document.activeElement?.dataset?.foco;
-  app.innerHTML = `<div class="col-cal">
-      <div class="arriba"><span>${store.modoDemo ? 'Datos de ejemplo' : 'Almanaque'}</span><button class="redondo" data-ac="ajustes" data-foco="ajustes" aria-label="Ajustes">${icono(ICO.ajustes)}</button></div>
+  const seccion = (k, t) => `<button data-vista="${k}" data-foco="v-${k}" aria-pressed="${vista === k}">${t}</button>`;
+  const arriba = `<div class="arriba"><nav class="segmentos" aria-label="Secciones">${seccion('cal', 'Calendario')}${seccion('obj', 'Objetivos')}</nav><button class="redondo" data-ac="ajustes" data-foco="ajustes" aria-label="Ajustes">${icono(ICO.ajustes)}</button></div>${store.modoDemo ? '<p class="suave ejemplo">Datos de ejemplo</p>' : ''}`;
+  app.className = vista;
+  app.innerHTML = vista === 'obj' ? arriba + objetivos.html() : `<div class="col-cal">${arriba}
       ${resumen()}<div class="almanaque"><div class="espiral" aria-hidden="true">${'<i></i>'.repeat(11)}</div><div class="papel">${hoja()}</div></div></div>
     <div class="col-lista">${panelDia()}${panelLista()}</div>
     <button class="agregar" data-ac="nuevo" data-foco="nuevo">${icono(ICO.mas)}Agregar</button>`;
@@ -160,7 +168,8 @@ let fechaNueva = hoy;
 function elegirTipo() {
   abrir('¿Qué agregamos?', `<div class="tipos">
     <button data-ac="nueva-sub"><b>Suscripción</b><span class="suave">Algo que se cobra solo, con su logo</span></button>
-    <button data-ac="nuevo-evento"><b>Evento</b><span class="suave">Un cumple, un turno, un vencimiento</span></button></div>`);
+    <button data-ac="nuevo-evento"><b>Evento</b><span class="suave">Un cumple, un turno, un vencimiento</span></button>
+    <button data-ac="objetivo"><b>Objetivo</b><span class="suave">Una meta para el año, con su avance</span></button></div>`);
 }
 function elegirServicio() {
   const uno = (k, s) => `<button data-servicio="${k}" data-nombre="${esc(s.nombre.toLowerCase())}">${ficha({ clase: 'sub', servicio: k, nombre: s.nombre })}<span>${esc(s.nombre)}</span></button>`;
@@ -276,7 +285,10 @@ function descargar() {
 }
 
 // ---------- Eventos ----------
+function irAObjetivos() { vista = 'obj'; pintar(); scrollTo(0, 0); }
 const ACCIONES = {
+  ...objetivos.acciones,
+  objetivo: () => { irAObjetivos(); objetivos.acciones['obj-nuevo'](); },
   antes: () => irA(F.moverMes(mes, -1)), despues: () => irA(F.moverMes(mes, 1)), hoy: () => irA(F.mesDe(hoy)),
   ajustes: respaldo, exportar: descargar, cerrar: () => dialogo.close(),
   nuevo: () => { fechaNueva = dia || (mes === F.mesDe(hoy) ? hoy : F.inicioMes(mes)); elegirTipo(); },
@@ -294,19 +306,22 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;
   const d = b.dataset;
-  if (d.ac) ACCIONES[d.ac]();
+  if (d.ac) ACCIONES[d.ac](d, () => dialogo.close(), b);
+  else if (d.vista) { vista = d.vista; objetivos.salir(); pintar(); scrollTo(0, 0); }
+  else if (d.objetivo) { vista = 'obj'; objetivos.acciones['obj-ver']({ id: d.objetivo }); }
   else if (d.dia) { dia = d.dia; pintar(); }
   else if (d.lista) { lista = d.lista; pintar(); }
   else if (d.plan) elegirPlan(Number(d.plan));
   else if (d.editar) formulario(store.leer().find(i => i.id === d.editar));
   else if ('servicio' in d) formulario(nueva('sub', { servicio: d.servicio, nombre: SERVICIOS[d.servicio]?.nombre || '' }));
 });
-document.addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'form') guardarForm(); });
+document.addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'form') guardarForm(); else objetivos.enviar(ev.target.id, () => dialogo.close()); });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'buscar') {
     const q = ev.target.value.trim().toLowerCase();
     dialogo.querySelectorAll('[data-nombre]').forEach(b => { b.hidden = !b.dataset.nombre.includes(q); });
-  } else if (['nombre', 'emoji', 'color'].includes(ev.target.name)) muestra();
+  } else if (ev.target.form?.id === 'form-obj') objetivos.muestra();
+  else if (['nombre', 'emoji', 'color'].includes(ev.target.name)) muestra();
   else if (['monto', 'moneda', 'impuestos'].includes(ev.target.name)) cuenta();
 });
 document.addEventListener('change', async ev => {
@@ -320,7 +335,7 @@ document.addEventListener('change', async ev => {
   }
 });
 let toque = null;
-app.addEventListener('touchstart', ev => { toque = ev.touches.length === 1 && ev.target.closest('.papel') ? [ev.touches[0].clientX, ev.touches[0].clientY] : null; }, { passive: true });
+app.addEventListener('touchstart', ev => { toque = vista === 'cal' && ev.touches.length === 1 && ev.target.closest('.papel') ? [ev.touches[0].clientX, ev.touches[0].clientY] : null; }, { passive: true });
 app.addEventListener('touchend', ev => {
   if (!toque) return;
   const dx = ev.changedTouches[0].clientX - toque[0], dy = ev.changedTouches[0].clientY - toque[1];

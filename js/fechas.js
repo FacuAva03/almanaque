@@ -12,6 +12,13 @@ const dos = n => String(n).padStart(2, '0');
 export const armar = (a, m, d) => `${String(a).padStart(4, '0')}-${dos(m)}-${dos(d)}`;
 export const partes = f => f.split('-').map(Number);
 export const diasDelMes = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
+// Limpieza de lo que llega de formularios y respaldos.
+export const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+export function fechaValida(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [a, m, d] = partes(v);
+  return a >= 1970 && a <= 2200 && m >= 1 && m <= 12 && d >= 1 && d <= diasDelMes(a, m) && armar(a, m, d) === v;
+}
 const aDias = f => { const [a, m, d] = partes(f); return Date.UTC(a, m - 1, d) / DIA; };
 const deDias = n => new Date(n * DIA).toISOString().slice(0, 10);
 export const sumarDias = (f, n) => deDias(aDias(f) + n);

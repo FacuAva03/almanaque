@@ -1,7 +1,7 @@
 // Abre la app sin conexión. "Red primero": cada versión nueva llega al toque.
-const CACHE = 'almanaque-v3';
+const CACHE = 'almanaque-v4';
 const ARCHIVOS = ['./', './index.html', './styles.css', './manifest.webmanifest', './js/app.js', './js/store.js',
-  './js/fechas.js', './js/planes.js', './js/logos.js', './icons/icon-192.png', './icons/apple-touch-icon.png'];
+  './js/fechas.js', './js/objetivos.js', './js/objetivos-vista.js', './js/planes.js', './js/logos.js', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   // En GitHub Pages el dominio se comparte con mis otras apps: solo se borran las cachés de esta.

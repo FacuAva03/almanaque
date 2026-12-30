@@ -2,12 +2,12 @@
 :root {
   color-scheme: light dark;
   --pared: #e6e9ee; --papel: #ffffff; --tinta: #1b1f27; --suave: #5d6675; --linea: #dfe3e9; --hundido: #f1f3f6;
-  --rojo: #cf3429; --metal: linear-gradient(90deg, #7d8592, #eef0f3 45%, #8b93a0);
+  --rojo: #cf3429; --ambar: #8a5a00; --verde: #23733d; --metal: linear-gradient(90deg, #7d8592, #eef0f3 45%, #8b93a0);
   --sombra: 0 1px 2px rgb(27 31 39 / .08), 0 14px 30px -14px rgb(27 31 39 / .28);
   --redonda: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --pared: #14171c; --papel: #20242c; --tinta: #eef0f4; --suave: #a0a9b8; --linea: #333944; --hundido: #2a2f39; --rojo: #ff6b5e;
+  :root { --pared: #14171c; --papel: #20242c; --tinta: #eef0f4; --suave: #a0a9b8; --linea: #333944; --hundido: #2a2f39; --rojo: #ff6b5e; --ambar: #f0b65a; --verde: #6fcf8c;
     --metal: linear-gradient(90deg, #4c535f, #aab1bd 45%, #555c69); --sombra: 0 14px 30px -14px rgb(0 0 0 / .7); }
 }
 * { box-sizing: border-box; }
@@ -76,7 +76,34 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .segmentos button { flex: 1; min-height: 38px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--suave); }
 .segmentos [aria-pressed=true] { background: var(--papel); color: var(--tinta); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
 .principal, .agregar { min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--tinta); color: var(--papel); font-weight: 650; }
-.agregar { position: fixed; z-index: 10; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+.agregar { white-space: nowrap; position: fixed; z-index: 10; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+
+/* ---------- Objetivos ---------- */
+.arriba { gap: 8px; } .arriba .segmentos { flex: 1; margin: 0; background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+.ejemplo { text-align: center; padding-top: 6px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#app.obj .almanaque { margin: 26px 0 28px; } .anual .hoja { min-height: 0; padding: 20px 14px 16px; text-align: center; }
+.anual .hoja header { padding: 0; } .anual h1 { font-size: clamp(34px, 11vw, 46px); line-height: 1.15; }
+.meses { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin: 10px 0 12px; font-size: 12px; text-transform: uppercase; color: var(--suave); }
+.meses span { padding: 4px 0; border-radius: 8px; background: var(--hundido); } .meses .fue { background: color-mix(in srgb, var(--tinta) 20%, var(--papel)); color: var(--tinta); } .meses .es { background: var(--rojo); color: var(--papel); font-weight: 700; }
+.objetivos { display: grid; gap: 12px; } #app.obj > .panel { margin-top: 14px; }
+.objetivo { padding: 8px 14px 12px; } .objetivo > .fila { margin: 0 -8px; width: calc(100% + 16px); padding: 8px; } .objetivo .ico, .fila > .ico { color: var(--suave); }
+.barra { height: 8px; border-radius: 4px; background: var(--hundido); overflow: hidden; margin: 6px 0 10px; } .barra i { display: block; height: 100%; border-radius: 4px; }
+@media (prefers-reduced-motion: no-preference) { .barra i { transition: width .3s; } }
+.pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .pie > div { min-width: 0; } .pie .suave { display: block; overflow-wrap: anywhere; }
+.pie .chico { flex: none; min-height: 44px; border-radius: 22px; padding: 0 16px; } .estado { font-size: 14px; color: var(--suave); } .bien { color: var(--verde); font-weight: 600; } .ojo { color: var(--ambar); font-weight: 600; }
+summary { min-height: 32px; font-weight: 600; cursor: pointer; }
+.volver { display: flex; justify-content: space-between; margin-top: 14px; } .volver .chico { background: var(--papel); min-height: 44px; border-radius: 22px; }
+.titulo { display: flex; gap: 12px; align-items: center; } .titulo > div { min-width: 0; } .titulo .ficha { width: 48px; height: 48px; font-size: 25px; } .titulo h1 { font: 700 21px/1.2 var(--redonda); overflow-wrap: anywhere; }
+.porque { margin-top: 12px; overflow-wrap: anywhere; } .ficha-objetivo .barra { margin-top: 14px; } .ficha-objetivo .estado { text-align: right; } .ficha-objetivo .pie + p { margin-top: 6px; }
+.casilla { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--suave); display: grid; place-items: center; flex: none; } [aria-checked=true] .casilla { background: var(--c); border-color: var(--c); } .casilla .ico { color: #fff !important; width: 18px; height: 18px; }
+.paso .datos b { white-space: normal; } [aria-checked=true] .datos b { font-weight: 400; color: var(--suave); text-decoration: line-through; }
+.flechas { display: flex; margin: -6px -8px -6px 0; } .flechas :disabled { opacity: .3; }
+.siete { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 6px; } .siete button { min-height: 58px; padding: 0; border-radius: 12px; background: var(--hundido); } .siete button > * { display: block; } .siete span { font-size: 12px; text-transform: uppercase; }
+.siete [aria-pressed=true] { background: var(--c); color: #fff; } .siete :disabled { opacity: .4; cursor: default; }
+.tira { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; } .tira i { width: 16px; height: 16px; border-radius: 5px; background: var(--linea); }
+.acciones.al-pie { margin-top: 16px; } .al-pie .boton { flex: 1; background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+#pasos { display: grid; gap: 6px; margin: 4px 0 10px; } #pasos li { display: grid; grid-template-columns: minmax(0, 1fr) 128px 36px; gap: 4px; align-items: center; } #pasos input { margin: 0; padding: 0 8px; } #pasos .redondo { width: 36px; }
 
 /* ---------- Diálogos ---------- */
 dialog { width: min(100%, 460px); max-width: none; max-height: 88dvh; margin: auto auto 0; border: 0; border-radius: 24px 24px 0 0; padding: 14px 18px calc(env(safe-area-inset-bottom) + 20px); background: var(--papel); color: var(--tinta); overflow-y: auto; overscroll-behavior: contain; }
@@ -117,6 +144,7 @@ dialog h3 { font-size: 16px; margin: 20px 0 4px; } .ajustes { font-size: 14px; c
 
 @media (min-width: 860px) {
   #app { max-width: 1020px; display: grid; grid-template-columns: 540px 1fr; gap: 36px; padding-top: 28px; }
+  #app.obj { display: block; max-width: 600px; } .arriba .segmentos { max-width: 320px; }
   .col-lista { margin-top: 44px; } .dia { height: 72px; } .hoja { min-height: 540px; padding: 28px 16px 14px; }
   .dia .ficha { width: 36px; height: 36px; } .varios .ficha { width: 30px; height: 30px; }
   dialog { margin: auto; border-radius: 24px; }

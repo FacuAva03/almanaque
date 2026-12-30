@@ -1,19 +1,16 @@
 // Datos en este dispositivo (localStorage). Todo lo que entra pasa por sanear().
 import { SERVICIOS } from './logos.js';
-import { CADA, armar, partes, diasDelMes, hoy, sumarDias, inicioMes, mesDe } from './fechas.js';
+import { CADA, fechaValida, texto, hoy, sumarDias, inicioMes, mesDe } from './fechas.js';
+import { sanearObjetivo, lunesDe } from './objetivos.js';
 
 export const modoDemo = new URLSearchParams(location.search).has('demo');
 const CLAVE = 'almanaque:datos';
+const CLAVE_OBJETIVOS = 'almanaque:objetivos';
 const CLAVE_DOLAR = 'almanaque:dolar:';
 const CLAVE_AJUSTES = 'almanaque:ajustes';
 export const COLORES = ['#d63b2f', '#e07b1a', '#b98a00', '#2f8f4e', '#12858f', '#2f6fde', '#7a4fd0', '#c23f86', '#4a5160'];
 
-const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
-export function fechaValida(v) {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const [a, m, d] = partes(v);
-  return a >= 1970 && a <= 2200 && m >= 1 && m <= 12 && d >= 1 && d <= diasDelMes(a, m) && armar(a, m, d) === v;
-}
+export { fechaValida };
 const LOGO = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
 
 export function sanear(x) {
@@ -24,7 +21,7 @@ export function sanear(x) {
   if (!nombre) return null;
   const monto = Number(x.monto);
   return {
-    id: /^[\w-]{1,80}$/.test(x.id) ? x.id : crypto.randomUUID(),
+    id: typeof x.id === 'string' && /^[\w-]{1,80}$/.test(x.id) ? x.id : crypto.randomUUID(),
     clase: sub ? 'sub' : 'evento',
     servicio, nombre,
     color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : COLORES[0],
@@ -54,6 +51,20 @@ function demo() {
   ].map(sanear);
 }
 
+function demoObjetivos() {
+  const h = hoy(), hace = n => sumarDias(h, -n), base = { desde: hace(140), hasta: sumarDias(h, 225) };
+  const av = (n, dias, nota) => ({ fecha: hace(dias), n, nota });
+  const dias = [];
+  for (let s = 0; s < 12; s++) for (const d of s === 3 || s === 8 ? [0, 2] : [0, 1, 3, 5]) { const f = sumarDias(lunesDe(h), d - 7 * s); if (f < h) dias.push(f); }
+  return [
+    { ...base, tipo: 'num', nombre: 'Leer 12 libros', emoji: '📚', color: '#7a4fd0', meta: 12, unidad: 'libros', porque: 'Quiero cortar con el celular antes de dormir.', avances: [av(1, 18, 'El más largo hasta ahora'), av(1, 61), av(1, 101)] },
+    { ...base, desde: hace(80), tipo: 'sem', nombre: 'Entrenar 4 veces por semana', emoji: '🏋️', color: '#e07b1a', meta: 4, dias, porque: 'Me siento mejor los días que entreno.' },
+    { ...base, tipo: 'num', nombre: 'Ahorrar para imprevistos', emoji: '💰', color: '#2f8f4e', meta: 1000, unidad: 'dólares', avances: [av(150, 15), av(100, 46), av(200, 78, 'Primer aporte grande')] },
+    { ...base, hasta: sumarDias(h, 102), tipo: 'pasos', nombre: 'Terminar un curso', emoji: '🎓', color: '#2f6fde', pasos: [{ nombre: 'Inscribirme', hecho: hace(130) }, { nombre: 'Módulo 1', hecho: hace(90) }, { nombre: 'Trabajo final', fecha: sumarDias(h, 8) }, { nombre: 'Examen', fecha: sumarDias(h, 100) }] },
+    { ...base, tipo: 'pasos', nombre: 'Hacerme el chequeo médico', emoji: '🩺', color: '#c23f86', pasos: [{ nombre: 'Sacar turno', hecho: hace(60) }, { nombre: 'Retirar resultados', hecho: hace(40) }] },
+  ].map(sanearObjetivo);
+}
+
 export function sanearAjustes(a) {
   const n = Number(a?.iibb ?? 3);
   return { medio: a?.medio === 'banco' ? 'banco' : 'lemon', iibb: Number.isFinite(n) ? Math.min(20, Math.max(0, n)) : 3 };
@@ -64,17 +75,23 @@ export function leerAjustes() {
 export function guardarAjustes(a) { const v = sanearAjustes(a); localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(v)); return v; }
 
 let items = [];
+let objetivos = [];
 let ultimoError = '';
 export function iniciar() {
-  if (modoDemo) { items = demo(); return; }
-  const crudo = localStorage.getItem(CLAVE);
-  if (!crudo) return;
+  if (modoDemo) { items = demo(); objetivos = demoObjetivos(); return; }
+  items = cargar(CLAVE, sanear);
+  objetivos = cargar(CLAVE_OBJETIVOS, sanearObjetivo);
+}
+function cargar(clave, limpiar) {
+  const crudo = localStorage.getItem(clave);
+  if (!crudo) return [];
   try {
-    items = JSON.parse(crudo).map(sanear).filter(Boolean);
+    return JSON.parse(crudo).map(limpiar).filter(Boolean);
   } catch {
     // No se pisa lo que no se pudo leer: queda una copia aparte.
-    localStorage.setItem(`${CLAVE}:dañado`, crudo);
+    localStorage.setItem(`${clave}:dañado`, crudo);
     ultimoError = 'No pude leer los datos guardados. Dejé una copia aparte; si tenés un respaldo, importalo.';
+    return [];
   }
 }
 export const leer = () => items;
@@ -92,7 +109,20 @@ export function guardar(x) {
 }
 export function borrar(id) { escribir(items.filter(i => i.id !== id)); }
 
-export const exportar = () => JSON.stringify({ formato: 'almanaque', version: 1, exportado: new Date().toISOString(), ajustes: leerAjustes(), items }, null, 2);
+export const leerObjetivos = () => objetivos;
+function escribirObjetivos(nuevos) {
+  if (!modoDemo) localStorage.setItem(CLAVE_OBJETIVOS, JSON.stringify(nuevos));
+  objetivos = nuevos;
+}
+export function guardarObjetivo(x) {
+  const v = sanearObjetivo(x);
+  if (!v) throw new Error('Faltan datos');
+  escribirObjetivos(objetivos.some(o => o.id === v.id) ? objetivos.map(o => (o.id === v.id ? v : o)) : [...objetivos, v]);
+  return v;
+}
+export function borrarObjetivo(id) { escribirObjetivos(objetivos.filter(o => o.id !== id)); }
+
+export const exportar = () => JSON.stringify({ formato: 'almanaque', version: 1, exportado: new Date().toISOString(), ajustes: leerAjustes(), items, objetivos }, null, 2);
 // Combina por id: importar dos veces no duplica.
 export function importar(txt) {
   const d = JSON.parse(txt);
@@ -101,8 +131,11 @@ export function importar(txt) {
   const mapa = new Map(items.map(i => [i.id, i]));
   nuevos.forEach(i => mapa.set(i.id, i));
   escribir([...mapa.values()]);
+  // Los respaldos anteriores a la sección Objetivos no traen esta lista.
+  const objs = Array.isArray(d.objetivos) ? d.objetivos.map(sanearObjetivo).filter(Boolean) : [];
+  if (objs.length) escribirObjetivos([...new Map([...objetivos, ...objs].map(o => [o.id, o])).values()]);
   if (d.ajustes) guardarAjustes(d.ajustes);
-  return nuevos.length;
+  return nuevos.length + objs.length;
 }
 
 // Cotización para estimar en pesos. Solo se pide el número: no viaja ningún dato propio.
